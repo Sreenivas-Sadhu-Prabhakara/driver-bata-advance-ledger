@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'; connect-src 'self'">
+<meta name="robots" content="noindex, nofollow">
+<title>Driver Bata &amp; Advance Ledger · Open MSME</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/accent.css">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> Driver Bata &amp; Advance Ledger <span class="tag">Open MSME</span></span>
+    <span class="sp"></span>
+    <span class="tag" id="data-file" title="Where your ledger is stored"></span>
+    <button class="themer" type="button" data-themer>Theme</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Logistics · India</p>
+    <h1>Driver pay: base, trip bata, halt allowance, advances and fuel — one ledger, one payslip</h1>
+    <p class="lede">Record trips, advances (udhaar), cash repayments and fuel adjustments as they happen. On payday the tool works out every driver's payslip, recovers advances within a deduction cap, carries the balance forward, and gives you a WhatsApp-ready payslip the driver can check line by line.</p>
+    <div class="who">
+      <span class="pill">Fleet owners and transport managers</span>
+      <span class="pill reg">TDS on contract payments (note) · minimum-wage reference</span>
+      <span class="pill">Runs on your machine</span>
+    </div>
+  </section>
+
+  <div class="siteline">
+    <div class="field">
+      <label for="g-driver">Driver <span class="hint">for the payslip, entries and statement</span></label>
+      <select id="g-driver"></select>
+    </div>
+    <div class="field">
+      <label for="g-month">Month</label>
+      <div class="inp"><input type="month" id="g-month"></div>
+    </div>
+  </div>
+
+  <nav class="tabs seg" aria-label="Sections">
+    <button type="button" data-tab="payday" aria-pressed="true">Payday sheet</button>
+    <button type="button" data-tab="payslip" aria-pressed="false">Payslip</button>
+    <button type="button" data-tab="entries" aria-pressed="false">Trips &amp; entries</button>
+    <button type="button" data-tab="statement" aria-pressed="false">Advance statement</button>
+    <button type="button" data-tab="drivers" aria-pressed="false">Drivers</button>
+    <button type="button" data-tab="settings" aria-pressed="false">Settings</button>
+  </nav>
+
+  <p class="flash" id="flash" role="status" aria-live="polite" hidden></p>
+
+  <!-- payday sheet -->
+  <section class="card panel" id="panel-payday">
+    <h2>Payday sheet — <span id="payday-month"></span></h2>
+    <div class="counts" id="payday-counts"></div>
+    <div class="tablewrap">
+      <table class="breakdown board" id="payday-table">
+        <thead>
+          <tr>
+            <th>Driver</th><th class="num">Base</th><th class="num">Bata</th><th class="num">Halt</th>
+            <th class="num">Gross</th><th class="num">Deductions</th><th class="num">TDS</th>
+            <th class="num">Advance recovered</th><th class="num">Net pay</th><th class="num">Advance balance</th><th></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="empty" id="payday-empty" hidden>No driver is on the ledger for this month. Add one under Drivers.</p>
+    <div class="btnrow">
+      <a class="btn ghost" id="payday-csv" href="api/month.csv">Download this sheet (CSV)</a>
+    </div>
+    <p class="note">Every figure is worked out from the entries, month by month from each driver's first month. Change an old entry and every later month, and the advance balance carried into it, is worked out again.</p>
+  </section>
+
+  <!-- payslip -->
+  <section class="card panel" id="panel-payslip" hidden>
+    <h2>Payslip</h2>
+    <div id="slip-body"></div>
+    <h3 class="sub">Send it</h3>
+    <p class="hint">This is the message as it will appear. Copy it, or open WhatsApp with it typed in, addressed to the driver's number. Nothing is sent until you press send in WhatsApp.</p>
+    <textarea id="slip-text" rows="18" readonly aria-label="Payslip text"></textarea>
+    <div class="btnrow">
+      <button class="btn primary" type="button" id="slip-copy">Copy the payslip</button>
+      <a class="btn ghost" id="slip-wa" href="#" target="_blank" rel="noopener noreferrer">Open in WhatsApp</a>
+    </div>
+  </section>
+
+  <!-- entries -->
+  <section class="card panel" id="panel-entries" hidden>
+    <h2>Record a trip, advance or adjustment</h2>
+    <form id="entry-form" autocomplete="off">
+      <div class="row2">
+        <div class="field">
+          <label for="e-kind">What happened</label>
+          <select id="e-kind">
+            <option value="trip">Trip — bata and halt</option>
+            <option value="advance">Advance given (udhaar)</option>
+            <option value="repayment">Advance repaid in cash</option>
+            <option value="fuel">Fuel adjustment</option>
+            <option value="allowance">Other addition (loading, toll refund)</option>
+            <option value="deduction">Other deduction (fine, damage, absence)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="e-date">Date</label>
+          <div class="inp"><input type="date" id="e-date" required></div>
+        </div>
+      </div>
+      <div id="e-trip">
+        <div class="field">
+          <label for="e-route">Route <span class="hint">optional</span></label>
+          <div class="inp"><input type="text" id="e-route" maxlength="120" placeholder="Bengaluru – Chennai – Bengaluru"></div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="e-days">Days on the trip</label>
+            <div class="inp"><input type="number" id="e-days" min="0" max="62" step="1" value="1"></div>
+          </div>
+          <div class="field">
+            <label for="e-bata">Bata per day <span class="hint">₹, copied from the driver; change it for this trip if needed</span></label>
+            <div class="inp has-pre"><span class="pre">₹</span><input type="text" inputmode="decimal" id="e-bata"></div>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="e-nights">Halt nights</label>
+            <div class="inp"><input type="number" id="e-nights" min="0" max="62" step="1" value="0"></div>
+          </div>
+          <div class="field">
+            <label for="e-halt">Halt allowance per night <span class="hint">₹</span></label>
+            <div class="inp has-pre"><span class="pre">₹</span><input type="text" inputmode="decimal" id="e-halt"></div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="e-flat">Flat bata for this trip <span class="hint">₹, optional — replaces days × rate, for a fixed-rate route</span></label>
+          <div class="inp has-pre"><span class="pre">₹</span><input type="text" inputmode="decimal" id="e-flat"></div>
+        </div>
+      </div>
+      <div id="e-money" hidden>
+        <div class="field">
+          <label for="e-amount" id="e-amount-label">Amount</label>
+          <div class="inp has-pre"><span class="pre">₹</span><input type="text" inputmode="decimal" id="e-amount"></div>
+        </div>
+        <div class="field" id="e-fuel-dir" hidden>
+          <label for="e-fuelsign">Which way</label>
+          <select id="e-fuelsign">
+            <option value="-1">Shortage — take it off the driver's pay</option>
+            <option value="1">Owed to the driver — add it to pay</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="e-note">Note <span class="hint">shown on the payslip for additions and deductions</span></label>
+        <div class="inp"><input type="text" id="e-note" maxlength="300" placeholder="Diesel shortage 5 L"></div>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" type="submit" id="e-save">Save the entry</button>
+        <button class="btn ghost" type="button" id="e-cancel" hidden>Stop editing</button>
+      </div>
+    </form>
+
+    <h3 class="sub">Entries for <span id="entries-who"></span></h3>
+    <div class="tablewrap">
+      <table class="breakdown board" id="entries-table">
+        <thead><tr><th>Date</th><th>Kind</th><th>Details</th><th class="num">Amount</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="empty" id="entries-empty" hidden>Nothing recorded for this driver in this month.</p>
+  </section>
+
+  <!-- statement -->
+  <section class="card panel" id="panel-statement" hidden>
+    <h2>Advance (udhaar) statement</h2>
+    <p class="hint">Month by month from the driver's first month to the month selected above: what was owed, given, repaid, taken from pay and carried forward.</p>
+    <div class="tablewrap">
+      <table class="breakdown board" id="statement-table">
+        <thead>
+          <tr><th>Month</th><th class="num">Opening</th><th class="num">Given</th><th class="num">Repaid</th>
+          <th class="num">Recovered from pay</th><th class="num">Added (unpaid deductions)</th><th class="num">Closing</th><th class="num">Net pay</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="empty" id="statement-empty" hidden></p>
+  </section>
+
+  <!-- drivers -->
+  <section class="card panel" id="panel-drivers" hidden>
+    <h2>Drivers</h2>
+    <div class="tablewrap">
+      <table class="breakdown board" id="drivers-table">
+        <thead><tr><th>Name</th><th>Vehicle</th><th>Engaged as</th><th class="num">Base / month</th><th class="num">Bata / day</th><th class="num">Halt / night</th><th>From</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p class="empty" id="drivers-empty" hidden>No drivers yet.</p>
+
+    <h3 class="sub" id="d-heading">Add a driver</h3>
+    <form id="driver-form" autocomplete="off">
+      <div class="row2">
+        <div class="field">
+          <label for="d-name">Name</label>
+          <div class="inp"><input type="text" id="d-name" required maxlength="80"></div>
+        </div>
+        <div class="field">
+          <label for="d-phone">WhatsApp number <span class="hint">ten digits; +91 is added</span></label>
+          <div class="inp"><input type="tel" id="d-phone" maxlength="20" placeholder="98765 43210"></div>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="d-vehicle">Vehicle <span class="hint">optional</span></label>
+          <div class="inp"><input type="text" id="d-vehicle" maxlength="40" placeholder="KA-01-AB-1234"></div>
+        </div>
+        <div class="field">
+          <label for="d-engagement">Engaged as</label>
+          <select id="d-engagement">
+            <option value="employee">Employee on the payroll</option>
+            <option value="contractor">Contractor (paid per contract)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row3">
+        <div class="field">
+          <label for="d-base">Base pay a month <span class="hint">₹, 0 for trip-only</span></label>
+          <div class="inp has-pre"><span class="pre">₹</span><input type="text" inputmode="decimal" id="d-base" value="0"></div>
+        </div>
+        <div class="field">
+          <label for="d-bata">Bata per trip day <span class="hint">₹</span></label>
+          <div class="inp has-pre"><span class="pre">₹</span><input type="text" inputmode="decimal" id="d-bata" value="0"></div>
+        </div>
+        <div class="field">
+          <label for="d-halt">Halt per night <span class="hint">₹</span></label>
+          <div class="inp has-pre"><span class="pre">₹</span><input type="text" inputmode="decimal" id="d-halt" value="0"></div>
+        </div>
+      </div>
+      <div class="row3">
+        <div class="field">
+          <label for="d-recovery">Recover from each month's pay <span class="hint">₹, 0 = as much as the cap allows</span></label>
+          <div class="inp has-pre"><span class="pre">₹</span><input type="text" inputmode="decimal" id="d-recovery" value="0"></div>
+        </div>
+        <div class="field">
+          <label for="d-start">First month</label>
+          <div class="inp"><input type="month" id="d-start" required></div>
+        </div>
+        <div class="field">
+          <label for="d-end">Last month <span class="hint">empty while still driving</span></label>
+          <div class="inp"><input type="month" id="d-end"></div>
+        </div>
+      </div>
+      <fieldset id="d-contract" class="contract">
+        <legend>For the TDS note on contract payments</legend>
+        <div class="row2">
+          <div class="field">
+            <label for="d-payee">The contractor is</label>
+            <select id="d-payee">
+              <option value="individual">An individual or HUF</option>
+              <option value="other">A firm, company or other</option>
+            </select>
+          </div>
+          <div class="toggles">
+            <label for="d-pan"><input type="checkbox" id="d-pan"> PAN given</label>
+            <label for="d-small"><input type="checkbox" id="d-small"> Small transporter: owns ten or fewer goods carriages and has given the declaration with PAN</label>
+          </div>
+        </div>
+      </fieldset>
+      <div class="field">
+        <label for="d-notes">Notes <span class="hint">optional</span></label>
+        <div class="inp"><input type="text" id="d-notes" maxlength="400"></div>
+      </div>
+      <div class="btnrow">
+        <button class="btn primary" type="submit">Save the driver</button>
+        <button class="btn ghost" type="button" id="d-cancel" hidden>Stop editing</button>
+      </div>
+      <p class="note">Changing a driver's bata or halt rate changes only the default for new trips; each recorded trip keeps the rate it was saved with. Base pay is not dated: a change applies to every month, past ones included, so set it before you rely on old payslips.</p>
+    </form>
+  </section>
+
+  <!-- settings -->
+  <section class="card panel" id="panel-settings" hidden>
+    <h2>Settings</h2>
+    <div class="field">
+      <label for="s-fleet">Fleet or business name <span class="hint">printed on every payslip</span></label>
+      <div class="inp"><input type="text" id="s-fleet" maxlength="120"></div>
+    </div>
+
+    <h3 class="sub">Deduction cap</h3>
+    <p class="hint">All deductions from a month's pay — other deductions, fuel shortages, TDS and advance recovery — are kept within this share of gross pay. Advance recovery is the one that gives way; the rest carries forward. The default of 50% follows the general limit on total deductions in wage law (the Payment of Wages Act, 1936, and now the Code on Wages, 2019). <strong>Check current rules</strong> for your establishment.</p>
+    <div class="row2">
+      <div class="field">
+        <label for="s-cap">Cap on deductions</label>
+        <div class="inp has-suf"><input type="number" id="s-cap" min="0" max="100" step="1"><span class="suf">%</span></div>
+      </div>
+    </div>
+
+    <h3 class="sub">Minimum-wage reference</h3>
+    <p class="hint">Minimum wages are notified by each state (and the Centre) by employment, skill and zone, and revised with a variable dearness allowance. This tool ships no figure. Type in the monthly rate that applies to your drivers; an employee's base pay below it is flagged on the payslip. Which pay components count towards the minimum is set by the notification — <strong>check current rules</strong>.</p>
+    <div class="row2">
+      <div class="field">
+        <label for="s-minwage">Monthly minimum wage <span class="hint">₹, 0 = not set</span></label>
+        <div class="inp has-pre"><span class="pre">₹</span><input type="text" inputmode="decimal" id="s-minwage"></div>
+      </div>
+      <div class="field">
+        <label for="s-minnote">Where the figure is from</label>
+        <div class="inp"><input type="text" id="s-minnote" maxlength="200" placeholder="State notification, driver (heavy vehicle), zone, effective date"></div>
+      </div>
+    </div>
+
+    <h3 class="sub">TDS on contract payments</h3>
+    <p class="hint">Applies only to drivers marked as contractors. Payments to a contractor attract TDS once a single payment or the financial year's total crosses a limit (section 194C of the Income-tax Act, 1961; the Income-tax Act, 2025 renumbers TDS provisions from 1 April 2026). When the yearly limit is crossed the tool takes TDS on that month's payment and on the year's earlier untaxed payments. The defaults are 1% for an individual or HUF, 2% for others, 20% without a PAN, limits ₹30,000 and ₹1,00,000. <strong>Check current rules</strong> — every figure here is yours to change.</p>
+    <div class="row3">
+      <div class="field">
+        <label for="s-ind">Individual or HUF</label>
+        <div class="inp has-suf"><input type="text" inputmode="decimal" id="s-ind"><span class="suf">%</span></div>
+      </div>
+      <div class="field">
+        <label for="s-oth">Others</label>
+        <div class="inp has-suf"><input type="text" inputmode="decimal" id="s-oth"><span class="suf">%</span></div>
+      </div>
+      <div class="field">
+        <label for="s-nopan">No PAN</label>
+        <div class="inp has-suf"><input type="text" inputmode="decimal" id="s-nopan"><span class="suf">%</span></div>
+      </div>
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label for="s-single">Single-payment limit</label>
+        <div class="inp has-pre"><span class="pre">₹</span><input type="text" inputmode="decimal" id="s-single"></div>
+      </div>
+      <div class="field">
+        <label for="s-annual">Yearly limit (April–March)</label>
+        <div class="inp has-pre"><span class="pre">₹</span><input type="text" inputmode="decimal" id="s-annual"></div>
+      </div>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" type="button" id="s-save">Save the settings</button>
+      <button class="btn ghost" type="button" id="s-reset">Back to the defaults</button>
+    </div>
+
+    <h3 class="sub">Where your data lives</h3>
+    <p class="hint">Everything is in one JSON file on this machine. Back it up by copying that file. Nothing is sent anywhere.</p>
+    <pre id="data-file-full"></pre>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open MSME · free tools for small businesses · MIT licensed</span>
+    <span>No network access. No accounts. Your ledger stays on this machine.</span>
+  </div>
+</footer>
+
+<script src="assets/ui.js"></script>
+<script src="assets/money.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

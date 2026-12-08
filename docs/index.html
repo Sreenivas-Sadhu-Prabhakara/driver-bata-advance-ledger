@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; form-action 'self'">
+<title>Driver Bata &amp; Advance Ledger · Open MSME</title>
+<meta name="description" content="A free, single-binary tool for Indian fleet owners: a per-driver ledger of trips, bata, halt allowance, advances (udhaar), fuel adjustments and deductions that works out each month's payslip, recovers advances within a deduction cap, carries the advance balance forward and produces a WhatsApp-ready payslip.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script src="assets/theme-init.js"></script>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/accent.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <span class="brand"><span class="dot"></span> Driver Bata &amp; Advance Ledger <span class="tag">Open MSME</span></span>
+    <span class="sp"></span>
+    <a class="home" href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a>
+    <button class="themer" type="button" data-themer>Theme</button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="hero">
+    <p class="eyebrow">Logistics · India</p>
+    <h1>Driver pay without the payday argument</h1>
+    <p class="lede">A driver's month is base pay, plus bata for every trip day, plus halt allowance for every night away, minus the advances (udhaar) he took, plus or minus fuel. Worked out by hand on the back of a diary, it is disputed every payday. This keeps one ledger per driver and turns it into a payslip he can check line by line — and sends it over WhatsApp.</p>
+    <div class="who">
+      <span class="pill">Fleet owners and transport managers</span>
+      <span class="pill reg">Payment of Wages Act 1936 s.7 · Code on Wages 2019 s.18 · IT Act 1961 s.194C (note)</span>
+      <span class="pill">One binary, runs on your own machine</span>
+    </div>
+  </section>
+
+  <div class="prose">
+
+    <h2>What it does</h2>
+    <p>You record things as they happen, against the driver they happened to:</p>
+    <ul>
+      <li><strong>Trips</strong> — route, days on the road, halt nights. The driver's bata-per-day and halt-per-night rates are copied onto the trip when it is saved, so raising a rate in December does not rewrite October. A fixed-rate route can carry a flat bata instead.</li>
+      <li><strong>Advances</strong> given, and <strong>cash repayments</strong> of them.</li>
+      <li><strong>Fuel adjustments</strong> — a shortage taken off pay, or fuel the driver paid for added back.</li>
+      <li><strong>Other additions and deductions</strong> — loading charges, a toll refund, a fine, damage — each with the note that appears on the payslip.</li>
+    </ul>
+    <p>On payday it works out every driver's month, from his first month forward:</p>
+    <ul>
+      <li><strong>Gross</strong> = base + trip bata + halt allowance + additions.</li>
+      <li><strong>Deductions</strong> and, for contractors, <strong>TDS</strong> come off first and are never reduced.</li>
+      <li><strong>Advance recovery</strong> comes next, limited three ways: by the driver's own monthly recovery plan (or everything owed), by a <strong>deduction cap</strong> (50% of gross by default), and by what is left of the pay. What cannot be recovered carries forward.</li>
+      <li>If deductions are larger than the month's pay, net pay is nought and the shortfall goes onto the advance balance — nothing silently disappears. If a driver repays more than he owed, the excess comes back in his pay.</li>
+      <li>A <strong>payday sheet</strong> for the whole fleet with totals (and a CSV of it), a <strong>payslip</strong> per driver, a WhatsApp link that opens the chat with the payslip typed in, and a month-by-month <strong>advance statement</strong>.</li>
+    </ul>
+
+    <h2>Worked example</h2>
+    <p>Ramesh drives for a Bengaluru fleet on ₹15,000 a month, bata ₹500 a day, halt ₹300 a night. On 5 October he takes a ₹10,000 advance for school fees.</p>
+    <ul>
+      <li><strong>October:</strong> one Bengaluru–Chennai trip, 3 days, 2 nights. Gross ₹15,000 + ₹1,500 + ₹600 = ₹17,100. The cap allows ₹8,550 of deductions, so ₹8,550 of the advance is recovered, he takes home ₹8,550, and ₹1,450 carries forward.</li>
+      <li><strong>November:</strong> a 4-day Hyderabad trip with 3 halts, a flat ₹1,200 local run, a ₹500 diesel shortage, another ₹2,000 advance and ₹450 repaid in cash. Gross ₹19,100. The advance owed is ₹1,450 + ₹2,000 − ₹450 = ₹3,000, inside the cap, so all of it is recovered.</li>
+    </ul>
+    <p>The November payslip, as it goes out on WhatsApp:</p>
+<pre><code>*Payslip — Nov 2026*
+Sri Ganesh Transport
+Driver: Ramesh K · KA-01-AB-1234
+
+*Earnings*
+Base pay: ₹15,000
+Trip bata (2 trips, 4 days): ₹3,200
+Halt allowance (3 nights): ₹900
+*Gross: ₹19,100*
+
+*Deductions*
+Diesel shortage 5 L: ₹500
+Advance recovered: ₹3,000
+
+*Net pay: ₹15,600*
+
+*Advance (udhaar)*
+Opening balance: ₹1,450
+Given this month: ₹2,000
+Repaid in cash: ₹450
+Recovered from pay: ₹3,000
+*Balance carried forward: ₹0*
+
+*Trips*
+03 Nov Bengaluru–Hyderabad, 4 days: ₹2,000 + 3 nights halt ₹900
+15 Nov Local run, Peenya, flat bata: ₹1,200</code></pre>
+    <p>This exact example is a test in the repository, so the figures on this page are the figures the tool produces.</p>
+
+    <h2>The rules it implements</h2>
+    <table class="breakdown">
+      <thead><tr><th>Rule</th><th>What the tool does</th></tr></thead>
+      <tbody>
+        <tr><td>Limit on total deductions from wages — Payment of Wages Act, 1936, s.7(3); Code on Wages, 2019, s.18</td><td>Keeps all deductions, advance recovery included, within a cap of gross pay. Default 50%, editable. Advance recovery gives way and carries forward. <em>Check current rules.</em></td></tr>
+        <tr><td>Minimum wages — notified by each state (and the Centre) by employment, skill and zone</td><td>Ships no figure. You enter your own monthly reference; an employee's base pay below it is flagged. Which components count is the notification's call. <em>Check current rules.</em></td></tr>
+        <tr><td>TDS on payments to contractors — Income-tax Act, 1961, s.194C, incl. the s.194C(6) carve-out for small goods-carriage operators</td><td>For drivers marked as contractors only: 1% individual/HUF, 2% others, 20% without PAN; limits ₹30,000 a payment and ₹1,00,000 a financial year; once the yearly limit is crossed, TDS on that payment and the year's earlier untaxed ones. All editable. The Income-tax Act, 2025 replaces the 1961 Act from 1 April 2026 and renumbers its sections. <em>Check current rules.</em></td></tr>
+      </tbody>
+    </table>
+
+    <h2>How to run it</h2>
+    <p>You need Go 1.25 or newer. Nothing else.</p>
+<pre><code>git clone https://github.com/Sreenivas-Sadhu-Prabhakara/driver-bata-advance-ledger
+cd driver-bata-advance-ledger
+go run . -addr 127.0.0.1:8080 -data ./driver-bata-advance-ledger-data.json
+# open http://127.0.0.1:8080</code></pre>
+    <p>Or build one binary with <code>go build</code> and copy it to the office computer. Everything is stored in the one JSON file named by <code>-data</code>; back it up by copying it. The tool makes no network connection. The WhatsApp button is an ordinary link you click; nothing is sent until you press send in WhatsApp.</p>
+
+    <h2>Scope and accuracy</h2>
+    <div class="note">
+      <p>This is a pay-working aid, not a payroll or tax service. It does not compute salary TDS for employees, provident fund, ESI, professional tax, bonus or gratuity; it files no return and issues no TDS certificate. Base pay is not dated — a change applies to every month. Every rate, limit and cap above is a starting point you can change, and the arithmetic follows your figure. Confirm current rates with your tax adviser and your state's labour department before relying on them.</p>
+    </div>
+
+  </div>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <span>Open MSME · free tools for small businesses · MIT licensed</span>
+    <span><a href="https://sreenivas-sadhu-prabhakara.github.io/openmsme/">All tools</a></span>
+  </div>
+</footer>
+
+<script src="assets/ui.js"></script>
+</body>
+</html>
