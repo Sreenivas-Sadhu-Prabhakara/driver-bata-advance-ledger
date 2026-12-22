@@ -62,7 +62,7 @@
   <section class="card panel" id="panel-payday">
     <h2>Payday sheet — <span id="payday-month"></span></h2>
     <div class="counts" id="payday-counts"></div>
-    <div class="tablewrap">
+    <div tabindex="0" class="tablewrap">
       <table class="breakdown board" id="payday-table">
         <thead>
           <tr>
@@ -169,7 +169,7 @@
     </form>
 
     <h3 class="sub">Entries for <span id="entries-who"></span></h3>
-    <div class="tablewrap">
+    <div tabindex="0" class="tablewrap">
       <table class="breakdown board" id="entries-table">
         <thead><tr><th>Date</th><th>Kind</th><th>Details</th><th class="num">Amount</th><th></th></tr></thead>
         <tbody></tbody>
@@ -182,7 +182,7 @@
   <section class="card panel" id="panel-statement" hidden>
     <h2>Advance (udhaar) statement</h2>
     <p class="hint">Month by month from the driver's first month to the month selected above: what was owed, given, repaid, taken from pay and carried forward.</p>
-    <div class="tablewrap">
+    <div tabindex="0" class="tablewrap">
       <table class="breakdown board" id="statement-table">
         <thead>
           <tr><th>Month</th><th class="num">Opening</th><th class="num">Given</th><th class="num">Repaid</th>
@@ -197,7 +197,7 @@
   <!-- drivers -->
   <section class="card panel" id="panel-drivers" hidden>
     <h2>Drivers</h2>
-    <div class="tablewrap">
+    <div tabindex="0" class="tablewrap">
       <table class="breakdown board" id="drivers-table">
         <thead><tr><th>Name</th><th>Vehicle</th><th>Engaged as</th><th class="num">Base / month</th><th class="num">Bata / day</th><th class="num">Halt / night</th><th>From</th><th></th></tr></thead>
         <tbody></tbody>
@@ -349,7 +349,7 @@
 
     <h3 class="sub">Where your data lives</h3>
     <p class="hint">Everything is in one JSON file on this machine. Back it up by copying that file. Nothing is sent anywhere.</p>
-    <pre id="data-file-full"></pre>
+    <pre tabindex="0" id="data-file-full"></pre>
   </section>
 
 </main>
