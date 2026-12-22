@@ -31,8 +31,8 @@ type AdvanceMovement struct {
 	Given     Paise `json:"given"`     // new advances this month
 	Repaid    Paise `json:"repaid"`    // paid back in cash this month
 	Recovered Paise `json:"recovered"` // taken from this month's pay
-	// Shortfall is deductions this month's pay could not cover, added to the
-	// balance so nothing is lost.
+	// Shortfall is deductions this month's pay, or the cap on it, could not
+	// cover, added to the balance so nothing is lost.
 	Shortfall Paise `json:"shortfall"`
 	// Refunded is cash repaid beyond what was owed, handed back in this
 	// month's pay so the balance never goes below nought.
@@ -54,6 +54,7 @@ type TDS struct {
 	RateBP      int    `json:"rateBp"`      // basis points
 	Amount      Paise  `json:"amount"`      // TDS deducted this month
 	Reason      string `json:"reason"`      // one line: why, or why not
+	Rule        string `json:"rule"`        // the provision, by the month paid for
 	CatchUpBase Paise  `json:"catchUpBase"` // earlier untaxed payments swept in this month
 }
 
@@ -152,7 +153,7 @@ func (b *Book) Statement(driverID string, upTo Month) ([]Payslip, error) {
 
 		// TDS on a contract payment.
 		p.TDS = b.tds(d, m, p.Gross, paidThisFY, untaxedThisFY, triggeredThisFY)
-		if p.TDS.Applies {
+		if d.Engagement == Contractor && !d.SmallTransporter { // counted even while the payer need not deduct
 			paidThisFY += p.Gross
 			if p.TDS.Triggered {
 				triggeredThisFY = true
@@ -162,6 +163,11 @@ func (b *Book) Statement(driverID string, upTo Month) ([]Payslip, error) {
 			}
 		}
 		b.settle(&p, d)
+		if d.Engagement == Contractor && !d.SmallTransporter && p.Gross > 0 {
+			if w := b.Settings.payerWarning(m, p.TDS.Amount); w != "" {
+				p.Warnings = append(p.Warnings, w)
+			}
+		}
 		balance = p.Advance.Closing
 		out = append(out, p)
 	}
@@ -243,8 +249,12 @@ func (b *Book) tds(d Driver, m Month, gross, paidBefore, untaxed Paise, triggere
 	case d.SmallTransporter:
 		t.Reason = "Marked as a small transporter (ten or fewer goods carriages, declaration and PAN given): no contract-payment TDS."
 		return t
+	case b.Settings.payerIn(m).Kind == PayerIndividualUnder:
+		t.Reason = "No TDS: you pay as an individual or HUF, and last year's turnover was not above ₹1 crore (business) or ₹50 lakh (profession)."
+		return t
 	}
 	t.Applies = true
+	t.Rule = tdsRule(m, d)
 	t.RateBP = r.IndividualBP
 	if d.PayeeKind == OtherPayee {
 		t.RateBP = r.OtherBP
@@ -260,7 +270,8 @@ func (b *Book) tds(d Driver, m Month, gross, paidBefore, untaxed Paise, triggere
 	switch {
 	case triggered:
 		t.Triggered = true
-		t.Base = gross
+		t.Base = gross + untaxed
+		t.CatchUpBase = untaxed
 		t.Reason = fmt.Sprintf("The %s limit was crossed earlier this year: TDS on every payment.", t.FY)
 	case gross > r.SingleLimit:
 		t.Triggered = true
@@ -283,11 +294,11 @@ func (b *Book) tds(d Driver, m Month, gross, paidBefore, untaxed Paise, triggere
 // settle takes the advance recovery, works out net pay and closes the advance
 // account for the month.
 //
-// The order is fixed: gross pay; less the month's own deductions and TDS,
-// which are never reduced; less advance recovery, which is limited three ways
-// — by the driver's monthly recovery plan, by the deduction cap, and by what
-// is left of the pay. Anything the pay cannot cover goes onto the advance
-// balance rather than vanishing.
+// The order is fixed: gross pay; less the month's own deductions and TDS, which
+// for an employee stop at the deduction cap; less advance recovery, which is
+// limited three ways — by the driver's monthly recovery plan, by what is left
+// of the deduction cap, and by what is left of the pay. Anything that cannot be
+// taken goes onto the advance balance rather than vanishing.
 func (b *Book) settle(p *Payslip, d Driver) {
 	a := &p.Advance
 	available := a.Opening + a.Given - a.Repaid
@@ -302,7 +313,12 @@ func (b *Book) settle(p *Payslip, d Driver) {
 		wanted = d.RecoveryPerMonth
 	}
 	p.Cap = percentOf(p.Gross, b.Settings.DeductionCapPct)
-	fixed := p.OtherDeductions + p.TDS.Amount
+	due := p.OtherDeductions + p.TDS.Amount
+	fixed := due
+	if b.Settings.capCoversAll(d, p.Month) {
+		fixed = min(due, p.Cap)
+	}
+	a.Shortfall = due - fixed
 	room := p.Cap - fixed
 	if room < 0 {
 		room = 0
@@ -319,12 +335,17 @@ func (b *Book) settle(p *Payslip, d Driver) {
 
 	net := p.Gross - fixed - a.Recovered + a.Refunded
 	if net < 0 {
-		a.Shortfall = -net
+		a.Shortfall += -net
 		net = 0
 	}
 	p.Net = net
 	a.Closing = available - a.Recovered + a.Shortfall
 
+	if due > fixed && p.Gross > 0 {
+		p.Warnings = append(p.Warnings, fmt.Sprintf(
+			"Deductions of %s are more than %d%% of gross pay. %s is taken this month and %s carries forward on the advance balance.",
+			due, b.Settings.DeductionCapPct, fixed, a.Shortfall))
+	}
 	if fixed > p.Cap && p.Gross > 0 {
 		p.Warnings = append(p.Warnings, fmt.Sprintf(
 			"Deductions and TDS (%s) are more than %d%% of gross pay (%s) before any advance is recovered.",
@@ -335,7 +356,7 @@ func (b *Book) settle(p *Payslip, d Driver) {
 			"%s of planned advance recovery could not be taken this month (the %d%% deduction cap, or not enough pay) and carries forward.",
 			a.HeldBack, b.Settings.DeductionCapPct))
 	}
-	if a.Shortfall > 0 {
+	if a.Shortfall > 0 && (due == fixed || p.Gross <= 0) {
 		p.Warnings = append(p.Warnings, fmt.Sprintf(
 			"Deductions exceed this month's pay; %s is added to the advance balance.", a.Shortfall))
 	}

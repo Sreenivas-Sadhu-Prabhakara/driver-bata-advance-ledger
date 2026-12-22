@@ -151,16 +151,20 @@ func TestShortfallGoesOntoTheBalance(t *testing.T) {
 	mustEntry(t, b, Entry{DriverID: d.ID, Date: "2026-05-04", Kind: Trip, BataFixed: rs(1000)})
 	mustEntry(t, b, Entry{DriverID: d.ID, Date: "2026-05-09", Kind: Deduction, Amount: rs(3000), Note: "Mirror damage"})
 	p := mustSlip(t, b, d.ID, "2026-05")
-	if p.Net != 0 || p.Advance.Shortfall != rs(2000) || p.Advance.Closing != rs(2000) {
+	// Half of 1,000 may be taken; 2,500 of the 3,000 waits.
+	if p.Net != rs(500) || p.Advance.Shortfall != rs(2500) || p.Advance.Closing != rs(2500) {
 		t.Fatalf("net %s shortfall %s closing %s", p.Net, p.Advance.Shortfall, p.Advance.Closing)
 	}
-	if len(p.Warnings) != 2 {
-		t.Fatalf("want cap and shortfall warnings, got %v", p.Warnings)
+	if len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "₹2,500.00 carries forward") {
+		t.Fatalf("want one cap warning, got %v", p.Warnings)
+	}
+	if text := p.Text(); !strings.Contains(text, "Not taken this month, carried forward: -₹2,500") {
+		t.Fatalf("the message does not say what was carried forward:\n%s", text)
 	}
 	// Next month the shortfall is recovered like an advance.
 	mustEntry(t, b, Entry{DriverID: d.ID, Date: "2026-06-04", Kind: Trip, BataFixed: rs(5000)})
 	june := mustSlip(t, b, d.ID, "2026-06")
-	if june.Advance.Opening != rs(2000) || june.Advance.Recovered != rs(2000) || june.Net != rs(3000) {
+	if june.Advance.Opening != rs(2500) || june.Advance.Recovered != rs(2500) || june.Net != rs(2500) {
 		t.Fatalf("june %+v net %s", june.Advance, june.Net)
 	}
 }

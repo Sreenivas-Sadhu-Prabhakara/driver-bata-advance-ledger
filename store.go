@@ -47,6 +47,8 @@ func OpenStore(path string) (*Store, error) {
 		return s, nil
 	}
 	loaded := ledger.New()
+	// A file saved before this setting existed keeps its past payslips.
+	loaded.Settings.FullCapFrom = ledger.OldBookFullCapFrom
 	if err := json.Unmarshal(raw, loaded); err != nil {
 		return nil, fmt.Errorf("the data file %s is not valid JSON: %w", absolute, err)
 	}

@@ -163,6 +163,68 @@ func TestSettingsRoundTrip(t *testing.T) {
 	}
 }
 
+// oldFile is a data file as the published version saved it: no fullCapFrom and
+// no payers.
+const oldFile = `{"settings":{"fleet":"F","deductionCapPct":50,"minWageMonthly":0,"minWageNote":"",
+"tds":{"individualBp":100,"otherBp":200,"noPanBp":2000,"singleLimit":3000000,"annualLimit":10000000}},
+"drivers":[
+{"id":"e1","name":"Employee","phone":"","vehicle":"","engagement":"employee","payeeKind":"individual","panOnFile":false,"smallTransporter":false,"basePerMonth":1000000,"bataPerDay":0,"haltPerNight":0,"recoveryPerMonth":0,"startMonth":"2026-11"},
+{"id":"c1","name":"Contractor","phone":"","vehicle":"","engagement":"contractor","payeeKind":"individual","panOnFile":true,"smallTransporter":false,"basePerMonth":4000000,"bataPerDay":0,"haltPerNight":0,"recoveryPerMonth":0,"startMonth":"2026-11"}],
+"entries":[
+{"id":"n1","driverId":"e1","date":"2026-11-09","kind":"deduction","note":"Damage","amount":800000},
+{"id":"n2","driverId":"e1","date":"2026-12-09","kind":"deduction","note":"Damage","amount":800000}]}`
+
+func TestOldDataFileKeepsItsPastPayslips(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ledger.json")
+	if err := os.WriteFile(path, []byte(oldFile), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := NewServer(store, fstest.MapFS{})
+	srv.now = func() time.Time { return time.Date(2026, time.December, 22, 10, 0, 0, 0, time.UTC) }
+	slip := func(driver, month string) ledger.Payslip {
+		return decode[payslipResponse](t, do(t, srv, http.MethodGet, "/api/payslip?driver="+driver+"&month="+month, nil)).Payslip
+	}
+	// November went out with the whole 8,000 taken; December keeps half.
+	if nov, dec := slip("e1", "2026-11"), slip("e1", "2026-12"); nov.Net != 200000 || dec.Net != 500000 || dec.Advance.Closing != 300000 {
+		t.Fatalf("november %s, december %s, closing %s", nov.Net, dec.Net, dec.Advance.Closing)
+	}
+	// TDS goes on as before until the owner says who pays, and the slip says so.
+	if c := slip("c1", "2026-12"); c.TDS.Amount != 40000 || len(c.Warnings) != 1 {
+		t.Fatalf("contractor TDS %s, warnings %v", c.TDS.Amount, c.Warnings)
+	}
+	st := decode[stateResponse](t, do(t, srv, http.MethodGet, "/api/state", nil))
+	if len(st.OverCap) != 1 || st.OverCap[0].Month != "Nov 2026" || st.OverCap[0].Excess != 300000 {
+		t.Fatalf("over the cap: %+v", st.OverCap)
+	}
+
+	// Two choices, one save: cap every month, and no TDS from December.
+	st.Settings.FullCapFrom = st.FullCapMonth
+	st.Settings.Payers = []ledger.Payer{{From: "2026-12", Kind: ledger.PayerIndividualUnder}}
+	if rec := do(t, srv, http.MethodPut, "/api/settings", st.Settings); rec.Code != http.StatusOK {
+		t.Fatalf("PUT settings = %d %s", rec.Code, rec.Body)
+	}
+	if nov := slip("e1", "2026-11"); nov.Net != 500000 {
+		t.Fatalf("november after the choice: %s", nov.Net)
+	}
+	if nov, dec := slip("c1", "2026-11"), slip("c1", "2026-12"); nov.TDS.Amount != 40000 || dec.TDS.Amount != 0 {
+		t.Fatalf("contractor TDS november %s december %s", nov.TDS.Amount, dec.TDS.Amount)
+	}
+	// The choice is kept, not read back as an old file.
+	again, err := OpenStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again.Read(func(b *ledger.Book) {
+		if b.Settings.FullCapFrom != ledger.FullCapMonth || len(b.Settings.Payers) != 1 {
+			t.Fatalf("reloaded settings %+v", b.Settings)
+		}
+	})
+}
+
 func TestCorruptDataFileIsReportedNotOverwritten(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ledger.json")
 	if err := os.WriteFile(path, []byte("{not json"), 0o600); err != nil {

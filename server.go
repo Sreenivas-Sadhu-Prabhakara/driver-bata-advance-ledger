@@ -70,6 +70,10 @@ type stateResponse struct {
 	Drivers  []ledger.Driver `json:"drivers"`
 	Entries  []ledger.Entry  `json:"entries"`
 	Kinds    []ledger.Kind   `json:"kinds"`
+	// OverCap lists past payslips an earlier version worked out with more than
+	// the cap taken from an employee.
+	OverCap      []ledger.OverCap `json:"overCap"`
+	FullCapMonth string           `json:"fullCapMonth"`
 }
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
@@ -80,11 +84,14 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 		DataFile: s.store.Path(),
 		Defaults: ledger.DefaultSettings(),
 		Kinds:    ledger.Kinds(),
+
+		FullCapMonth: ledger.FullCapMonth,
 	}
 	s.store.Read(func(b *ledger.Book) {
 		out.Settings = b.Settings
 		out.Drivers = append([]ledger.Driver{}, b.Drivers...)
 		out.Entries = append([]ledger.Entry{}, b.Entries...)
+		out.OverCap = b.OverCapPayslips(ledger.MonthOf(now))
 	})
 	writeJSON(w, http.StatusOK, out)
 }

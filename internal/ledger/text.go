@@ -55,6 +55,9 @@ func (p Payslip) Text() string {
 		if p.Advance.Recovered > 0 {
 			line("Advance recovered: %s", p.Advance.Recovered.Rupees())
 		}
+		if p.Advance.Shortfall > 0 {
+			line("Not taken this month, carried forward: -%s", p.Advance.Shortfall.Rupees())
+		}
 		line("")
 	}
 	if p.Advance.Refunded > 0 {

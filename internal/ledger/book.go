@@ -130,15 +130,21 @@ type TDSRates struct {
 // Settings are the fleet-wide parameters.
 type Settings struct {
 	Fleet string `json:"fleet"`
-	// DeductionCapPct caps all deductions from a month's pay, advance recovery
-	// included, at this share of gross pay. Advance recovery is the one that
-	// gives way; the rest is carried forward on the advance balance.
+	// DeductionCapPct caps the deductions from a month's pay at this share of
+	// gross pay. For an employee it covers every deduction, advance recovery
+	// included; for a contractor it limits only the advance recovery. What does
+	// not fit is carried forward on the advance balance.
 	DeductionCapPct int `json:"deductionCapPct"`
+	// FullCapFrom is the first month (YYYY-MM) in which the cap covers all of an
+	// employee's deductions; empty means every month. See OldBookFullCapFrom.
+	FullCapFrom string `json:"fullCapFrom"`
 	// MinWageMonthly is the owner's own reference figure for the minimum
 	// monthly wage of a driver in their state and zone. Zero means not set.
 	MinWageMonthly Paise    `json:"minWageMonthly"`
 	MinWageNote    string   `json:"minWageNote"`
 	TDS            TDSRates `json:"tds"`
+	// Payers says who pays the drivers, from which month, in date order.
+	Payers []Payer `json:"payers"`
 }
 
 // DefaultSettings are the starting parameters. Each is a common figure, not a
@@ -154,6 +160,7 @@ func DefaultSettings() Settings {
 			SingleLimit:  30_000 * 100,
 			AnnualLimit:  1_00_000 * 100,
 		},
+		Payers: []Payer{},
 	}
 }
 
@@ -178,6 +185,9 @@ func (b *Book) Normalise() {
 	}
 	if b.Entries == nil {
 		b.Entries = []Entry{}
+	}
+	if b.Settings.Payers == nil {
+		b.Settings.Payers = []Payer{}
 	}
 	sort.SliceStable(b.Drivers, func(i, j int) bool {
 		return strings.ToLower(b.Drivers[i].Name) < strings.ToLower(b.Drivers[j].Name)
@@ -243,7 +253,12 @@ func ValidateSettings(s Settings) error {
 	if len(s.Fleet) > 120 || len(s.MinWageNote) > 200 {
 		return errors.New("the fleet name or minimum-wage note is too long")
 	}
-	return nil
+	if s.FullCapFrom != "" {
+		if _, err := ParseMonth(s.FullCapFrom); err != nil {
+			return fmt.Errorf("the month the cap covers every deduction from: %w", err)
+		}
+	}
+	return validatePayers(s.Payers)
 }
 
 // PutDriver adds a driver, or replaces the one with the same ID. A driver

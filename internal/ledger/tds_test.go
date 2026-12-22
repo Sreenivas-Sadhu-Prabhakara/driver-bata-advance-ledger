@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -84,5 +85,82 @@ func TestTDSCountsTowardsTheDeductionCap(t *testing.T) {
 	// 35,000 gross; cap 17,500; TDS at 20% (no PAN) 7,000; recovery room 10,500.
 	if p.TDS.Amount != rs(7000) || p.Advance.Recovered != rs(10500) || p.Net != rs(17500) || p.Advance.Closing != rs(9500) {
 		t.Fatalf("tds %s recovered %s net %s closing %s", p.TDS.Amount, p.Advance.Recovered, p.Net, p.Advance.Closing)
+	}
+}
+
+func TestTDSDependsOnWhoPays(t *testing.T) {
+	cases := []struct {
+		kind PayerKind
+		want Paise
+	}{{PayerDeducts, rs(350)}, {PayerIndividualOver, rs(350)}, {PayerIndividualUnder, 0}, {"", rs(350)}}
+	for _, c := range cases {
+		b := New()
+		if c.kind != "" {
+			b.Settings.Payers = []Payer{{From: "2026-04", Kind: c.kind}}
+		}
+		d := contractor(t, b, Driver{Name: "A", PANOnFile: true}, map[string]int{"2026-04": 35})
+		p := mustSlip(t, b, d.ID, "2026-04")
+		if p.TDS.Amount != c.want || (c.kind == "") != (len(p.Warnings) == 1) {
+			t.Errorf("payer %q: TDS %s, want %s; warnings %v", c.kind, p.TDS.Amount, c.want, p.Warnings)
+		}
+	}
+}
+
+func TestAnIndividualsAnswerIsAskedAgainEachYear(t *testing.T) {
+	b := New()
+	b.Settings.Payers = []Payer{{From: "2026-12", Kind: PayerIndividualUnder}}
+	d := contractor(t, b, Driver{Name: "A", PANOnFile: true}, map[string]int{"2027-03": 5, "2027-04": 5})
+	if p := mustSlip(t, b, d.ID, "2027-03"); len(p.Warnings) != 0 {
+		t.Errorf("march: %v", p.Warnings)
+	}
+	if p := mustSlip(t, b, d.ID, "2027-04"); len(p.Warnings) != 1 || !strings.Contains(p.Warnings[0], "Answer again for FY 2027-28") {
+		t.Errorf("april: %v", p.Warnings)
+	}
+}
+
+func TestPaymentsCountEvenWhileThePayerNeedNotDeduct(t *testing.T) {
+	b := New()
+	b.Settings.Payers = []Payer{{From: "2026-04", Kind: PayerIndividualUnder}, {From: "2026-09", Kind: PayerDeducts}}
+	d := contractor(t, b, Driver{Name: "A", PANOnFile: true}, map[string]int{"2026-04": 40, "2026-05": 40, "2026-09": 25})
+	if p := mustSlip(t, b, d.ID, "2026-09"); p.TDS.Base != rs(105000) || p.TDS.Amount != rs(1050) {
+		t.Fatalf("september working %+v", p.TDS)
+	}
+}
+
+func TestProvisionFollowsTheMonth(t *testing.T) {
+	b := New()
+	d := mustDriver(t, b, Driver{Name: "A", Engagement: Contractor, PayeeKind: OtherPayee, BasePerMonth: rs(40000), StartMonth: "2026-03"})
+	if p := mustSlip(t, b, d.ID, "2026-03"); p.TDS.Rule != "Section 194C, Income-tax Act 1961; no-PAN rate under section 206AA" {
+		t.Errorf("march: %s", p.TDS.Rule)
+	}
+	if p := mustSlip(t, b, d.ID, "2026-04"); p.TDS.Rule != "Section 393(1), Table Sl. No. 6(i), Income-tax Act 2025, payment code 1024; no-PAN rate under section 397(2)" {
+		t.Errorf("april: %s", p.TDS.Rule)
+	}
+	d.PayeeKind, d.PANOnFile = Individual, true
+	mustDriver(t, b, d)
+	if p := mustSlip(t, b, d.ID, "2026-04"); p.TDS.Rule != "Section 393(1), Table Sl. No. 6(i), Income-tax Act 2025, payment code 1023" {
+		t.Errorf("april, individual: %s", p.TDS.Rule)
+	}
+}
+
+// Contract payments are not wages: the 50% cap on deductions limits only the
+// advance recovery, as the owner set it.
+func TestTheCapDoesNotHoldBackAContractorsDeductions(t *testing.T) {
+	b := New()
+	d := contractor(t, b, Driver{Name: "A", PANOnFile: true}, map[string]int{"2026-04": 10})
+	mustEntry(t, b, Entry{DriverID: d.ID, Date: "2026-04-11", Kind: Deduction, Amount: rs(8000)})
+	if p := mustSlip(t, b, d.ID, "2026-04"); p.Net != rs(2000) || p.Advance.Closing != 0 {
+		t.Fatalf("net %s closing %s", p.Net, p.Advance.Closing)
+	}
+}
+
+func TestPayerAnswersAreChecked(t *testing.T) {
+	for _, bad := range [][]Payer{{{From: "x", Kind: PayerDeducts}}, {{From: "2026-04", Kind: "maybe"}},
+		{{From: "2026-04", Kind: PayerDeducts}, {From: "2026-04", Kind: PayerIndividualOver}}} {
+		s := DefaultSettings()
+		s.Payers = bad
+		if ValidateSettings(s) == nil {
+			t.Errorf("accepted %+v", bad)
+		}
 	}
 }

@@ -96,9 +96,41 @@
       if (!byId("d-start").value) byId("d-start").value = s.month;
       fillDrivers();
       fillSettings(s.settings);
+      renderLawNote();
       render();
     }).catch(fail);
   }
+
+  /* ---------- what changed in the law, for records already saved ---------- */
+
+  function renderLawNote() {
+    var box = byId("lawnote");
+    clear(box);
+    function note(text, label, action) {
+      box.appendChild(el("p", null, text));
+      var row = el("div", "btnrow"), button = el("button", "btn ghost", label);
+      button.type = "button";
+      button.addEventListener("click", action);
+      row.appendChild(button);
+      box.appendChild(row);
+    }
+    if (state.overCap.length) {
+      note("Since 21 November 2025 all deductions together may not take more than half of an employee's pay. An earlier version of this tool limited only the advance recovery. These payslips took more: " +
+        state.overCap.map(function (o) { return o.driver + ", " + o.month + ", " + M.rupees(o.excess) + " over the limit"; }).join("; ") +
+        ". They still show what was paid. Working them out again moves the excess to the advance balance, and later months change with it.",
+        "Work them out again within the limit", function () {
+          var s = copy(state.settings);
+          s.fullCapFrom = state.fullCapMonth;
+          saveSettings(s);
+        });
+    }
+    if (!state.settings.payers.length && state.drivers.some(function (d) { return d.engagement === "contractor" && !d.smallTransporter; })) {
+      note("Say who pays the contract drivers. An individual or HUF with turnover last year of ₹1 crore or less (₹50 lakh for a profession) deducts no TDS. Until you answer, TDS is worked out as if you must deduct.",
+        "Answer in Settings", function () { show("settings"); byId("s-payer").focus(); });
+    }
+    box.hidden = !box.firstChild;
+  }
+  function copy(o) { return JSON.parse(JSON.stringify(o)); }
 
   function fillDrivers() {
     var select = byId("g-driver"), keep = select.value;
@@ -248,6 +280,7 @@
       var ded = p.deductions.map(function (d) { return [d.label, d.amount]; });
       if (p.tds.amount) ded.push(["TDS", p.tds.amount]);
       ded.push(["Advance recovered", p.advance.recovered]);
+      if (p.advance.shortfall) ded.push(["Not taken this month, carried forward", -p.advance.shortfall]);
       if (p.advance.refunded) ded.push(["Excess repayment returned (added)", -p.advance.refunded]);
       right.appendChild(table(ded, ["Net pay", p.net]));
       right.appendChild(el("p", "note", "Deduction cap this month: " + M.rupees(p.cap) + "."));
@@ -264,7 +297,7 @@
       out.appendChild(el("h3", "sub", "TDS on contract payments"));
       var tds = el("p", "note", p.tds.reason + (p.tds.applies ? " " + p.tds.fy + ": paid before this month " + M.rupees(p.tds.paidBefore) +
         "; this month " + M.rupees(p.tds.payment) + (p.tds.amount ? "; TDS at " + (p.tds.rateBp / 100) + "% on " + M.rupees(p.tds.base) +
-        (p.tds.catchUpBase ? " (including " + M.rupees(p.tds.catchUpBase) + " paid earlier without TDS)" : "") + " = " + M.rupees(p.tds.amount) : "") + "." : ""));
+        (p.tds.catchUpBase ? " (including " + M.rupees(p.tds.catchUpBase) + " paid earlier without TDS)" : "") + " = " + M.rupees(p.tds.amount) : "") + ". " + p.tds.rule + "." : ""));
       out.appendChild(tds);
 
       byId("slip-text").value = r.text;
@@ -554,12 +587,37 @@
     byId("s-nopan").value = pct(s.tds.noPanBp);
     byId("s-single").value = M.plain(s.tds.singleLimit);
     byId("s-annual").value = M.plain(s.tds.annualLimit);
+    byId("s-capfrom").value = s.fullCapFrom;
+    var last = s.payers[s.payers.length - 1];
+    byId("s-payer").value = last ? last.kind : "";
+    byId("s-payerfrom").value = last ? last.from : defaultPayerMonth();
+    byId("s-payers").textContent = s.payers.length ? "Answered so far: " + s.payers.map(function (p) {
+      return "from " + p.from + ", " + byId("s-payer").querySelector('option[value="' + p.kind + '"]').textContent;
+    }).join("; ") + "." : "";
+  }
+
+  // A first answer covers the whole financial year when no contract driver has
+  // been paid yet; otherwise it starts now, so issued payslips do not change.
+  function defaultPayerMonth() {
+    if (state.settings.payers.length || state.drivers.some(function (d) { return d.engagement === "contractor"; })) return state.month;
+    var y = parseInt(state.month.slice(0, 4), 10);
+    return (state.month.slice(5) >= "04" ? y : y - 1) + "-04";
+  }
+  byId("s-payer").addEventListener("change", function () { byId("s-payerfrom").value = defaultPayerMonth(); });
+
+  function payersFromForm() {
+    var kind = byId("s-payer").value, from = byId("s-payerfrom").value;
+    if (!kind) return state.settings.payers;
+    if (!from) throw new Error("Say from which month's pay the answer about who pays holds");
+    return state.settings.payers.filter(function (p) { return p.from !== from; }).concat([{ from: from, kind: kind }]);
   }
 
   function saveSettings(s) {
     return api("PUT", "api/settings", s).then(function (st) {
       state = st;
       fillSettings(st.settings);
+      renderLawNote();
+      render();
       flash("Settings saved.", "ok");
     }).catch(fail);
   }
@@ -570,6 +628,8 @@
       s = {
         fleet: byId("s-fleet").value,
         deductionCapPct: parseInt(byId("s-cap").value || "0", 10),
+        fullCapFrom: byId("s-capfrom").value,
+        payers: payersFromForm(),
         minWageMonthly: amount("s-minwage", "Minimum wage"),
         minWageNote: byId("s-minnote").value,
         tds: {
@@ -585,7 +645,9 @@
   });
 
   byId("s-reset").addEventListener("click", function () {
-    var s = JSON.parse(JSON.stringify(state.defaults));
+    var s = copy(state.defaults);
+    s.fullCapFrom = state.settings.fullCapFrom;
+    s.payers = state.settings.payers;
     s.fleet = byId("s-fleet").value;
     s.minWageMonthly = state.settings.minWageMonthly;
     s.minWageNote = state.settings.minWageNote;

@@ -58,6 +58,8 @@
 
   <p class="flash" id="flash" role="status" aria-live="polite" hidden></p>
 
+  <div class="lawnote" id="lawnote" hidden></div>
+
   <!-- payday sheet -->
   <section class="card panel" id="panel-payday">
     <h2>Payday sheet — <span id="payday-month"></span></h2>
@@ -295,16 +297,20 @@
     </div>
 
     <h3 class="sub">Deduction cap</h3>
-    <p class="hint">All deductions from a month's pay — other deductions, fuel shortages, TDS and advance recovery — are kept within this share of gross pay. Advance recovery is the one that gives way; the rest carries forward. The default of 50% follows the general limit on total deductions in wage law (the Payment of Wages Act, 1936, and now the Code on Wages, 2019). <strong>Check current rules</strong> for your establishment.</p>
+    <p class="hint">For an employee, all deductions from a month's pay together (other deductions, fuel shortages and advance recovery) stay within this share of gross pay. What does not fit carries forward on the advance balance. The limit is 50% of the wages of the period: section 18 of the Code on Wages, 2019, in force since 21 November 2025. It does not govern contract payments, so for a contractor this figure limits only the advance recovery. <strong>Check current rules</strong> for your establishment.</p>
     <div class="row2">
       <div class="field">
         <label for="s-cap">Cap on deductions</label>
         <div class="inp has-suf"><input type="number" id="s-cap" min="0" max="100" step="1"><span class="suf">%</span></div>
       </div>
+      <div class="field">
+        <label for="s-capfrom">It covers every deduction from <span class="hint">empty = every month; in earlier months only advance recovery was limited</span></label>
+        <div class="inp"><input type="month" id="s-capfrom"></div>
+      </div>
     </div>
 
     <h3 class="sub">Minimum-wage reference</h3>
-    <p class="hint">Minimum wages are notified by each state (and the Centre) by employment, skill and zone, and revised with a variable dearness allowance. This tool ships no figure. Type in the monthly rate that applies to your drivers; an employee's base pay below it is flagged on the payslip. Which pay components count towards the minimum is set by the notification — <strong>check current rules</strong>.</p>
+    <p class="hint">Since 21 November 2025 every job has a minimum wage (Code on Wages, 2019). Each state notifies its own rates, by skill and area, and revises them. This tool ships no figure. Type in the monthly rate that applies to your drivers; an employee's base pay below it is flagged on the payslip. Which pay components count towards the minimum is set by the notification — <strong>check current rules</strong>.</p>
     <div class="row2">
       <div class="field">
         <label for="s-minwage">Monthly minimum wage <span class="hint">₹, 0 = not set</span></label>
@@ -317,7 +323,23 @@
     </div>
 
     <h3 class="sub">TDS on contract payments</h3>
-    <p class="hint">Applies only to drivers marked as contractors. Payments to a contractor attract TDS once a single payment or the financial year's total crosses a limit (section 194C of the Income-tax Act, 1961; the Income-tax Act, 2025 renumbers TDS provisions from 1 April 2026). When the yearly limit is crossed the tool takes TDS on that month's payment and on the year's earlier untaxed payments. The defaults are 1% for an individual or HUF, 2% for others, 20% without a PAN, limits ₹30,000 and ₹1,00,000. <strong>Check current rules</strong> — every figure here is yours to change.</p>
+    <p class="hint">Applies only to drivers marked as contractors. Payments to a contractor attract TDS once a single payment or the financial year's total crosses a limit: section 393(1), Table Sl. No. 6(i), of the Income-tax Act, 2025 for pay from April 2026, section 194C of the 1961 Act before that. A company or firm always deducts. An individual or HUF deducts only if last year's turnover was above ₹1 crore (business) or ₹50 lakh (profession), so answer again each April. When the yearly limit is crossed the tool takes TDS on that month's payment and on the year's earlier untaxed payments. The defaults are 1% for an individual or HUF, 2% for others, 20% without a PAN, limits ₹30,000 and ₹1,00,000. <strong>Check current rules</strong> — every figure here is yours to change.</p>
+    <div class="row2">
+      <div class="field">
+        <label for="s-payer">Who pays the drivers</label>
+        <select id="s-payer">
+          <option value="">Not answered: TDS is worked out as if you must deduct</option>
+          <option value="deducts">A company, firm, LLP, trust or society</option>
+          <option value="individual-over">An individual or HUF, turnover last year above the limit</option>
+          <option value="individual-under">An individual or HUF, turnover last year not above the limit</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="s-payerfrom">From the pay of <span class="hint">earlier payslips stay as they are</span></label>
+        <div class="inp"><input type="month" id="s-payerfrom"></div>
+      </div>
+    </div>
+    <p class="hint" id="s-payers"></p>
     <div class="row3">
       <div class="field">
         <label for="s-ind">Individual or HUF</label>

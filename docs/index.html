@@ -30,7 +30,7 @@
     <p class="lede">A driver's month is base pay, plus bata for every trip day, plus halt allowance for every night away, minus the advances (udhaar) he took, plus or minus fuel. Worked out by hand on the back of a diary, it is disputed every payday. This keeps one ledger per driver and turns it into a payslip he can check line by line — and sends it over WhatsApp.</p>
     <div class="who">
       <span class="pill">Fleet owners and transport managers</span>
-      <span class="pill reg">Payment of Wages Act 1936 s.7 · Code on Wages 2019 s.18 · IT Act 1961 s.194C (note)</span>
+      <span class="pill reg">Code on Wages 2019 s.18 · Income-tax Act 2025 s.393(1) (note)</span>
       <span class="pill">One binary, runs on your own machine</span>
     </div>
   </section>
@@ -48,9 +48,9 @@
     <p>On payday it works out every driver's month, from his first month forward:</p>
     <ul>
       <li><strong>Gross</strong> = base + trip bata + halt allowance + additions.</li>
-      <li><strong>Deductions</strong> and, for contractors, <strong>TDS</strong> come off first and are never reduced.</li>
-      <li><strong>Advance recovery</strong> comes next, limited three ways: by the driver's own monthly recovery plan (or everything owed), by a <strong>deduction cap</strong> (50% of gross by default), and by what is left of the pay. What cannot be recovered carries forward.</li>
-      <li>If deductions are larger than the month's pay, net pay is nought and the shortfall goes onto the advance balance — nothing silently disappears. If a driver repays more than he owed, the excess comes back in his pay.</li>
+      <li><strong>Deductions</strong> and, for contractors, <strong>TDS</strong> come off first. An employee's deductions stop at the <strong>deduction cap</strong> (50% of gross by default).</li>
+      <li><strong>Advance recovery</strong> comes next, limited three ways: by the driver's own monthly recovery plan (or everything owed), by what is left of that cap, and by what is left of the pay. What cannot be recovered carries forward.</li>
+      <li>Deductions that do not fit, because of the cap or because a contractor's pay is too small, go onto the advance balance. Nothing silently disappears. If a driver repays more than he owed, the excess comes back in his pay.</li>
       <li>A <strong>payday sheet</strong> for the whole fleet with totals (and a CSV of it), a <strong>payslip</strong> per driver, a WhatsApp link that opens the chat with the payslip typed in, and a month-by-month <strong>advance statement</strong>.</li>
     </ul>
 
@@ -93,9 +93,9 @@ Recovered from pay: ₹3,000
     <table class="breakdown">
       <thead><tr><th>Rule</th><th>What the tool does</th></tr></thead>
       <tbody>
-        <tr><td>Limit on total deductions from wages — Payment of Wages Act, 1936, s.7(3); Code on Wages, 2019, s.18</td><td>Keeps all deductions, advance recovery included, within a cap of gross pay. Default 50%, editable. Advance recovery gives way and carries forward. <em>Check current rules.</em></td></tr>
-        <tr><td>Minimum wages — notified by each state (and the Centre) by employment, skill and zone</td><td>Ships no figure. You enter your own monthly reference; an employee's base pay below it is flagged. Which components count is the notification's call. <em>Check current rules.</em></td></tr>
-        <tr><td>TDS on payments to contractors — Income-tax Act, 1961, s.194C, incl. the s.194C(6) carve-out for small goods-carriage operators</td><td>For drivers marked as contractors only: 1% individual/HUF, 2% others, 20% without PAN; limits ₹30,000 a payment and ₹1,00,000 a financial year; once the yearly limit is crossed, TDS on that payment and the year's earlier untaxed ones. All editable. The Income-tax Act, 2025 replaces the 1961 Act from 1 April 2026 and renumbers its sections. <em>Check current rules.</em></td></tr>
+        <tr><td>Limit on total deductions from wages: <a href="https://www.taxmann.com/post/blog/wages-central-rules-2026-code-on-wages-chapter-wise-guide/">Code on Wages, 2019, s.18</a>, in force since 21 November 2025 (before that, Payment of Wages Act, 1936, s.7(3))</td><td>Keeps all of an employee's deductions, advance recovery included, within a cap of gross pay. Default 50%, editable. The rest carries forward. The Code does not govern contract payments; there the figure limits only advance recovery. <em>Check current rules.</em></td></tr>
+        <tr><td>Minimum wages: notified by each state by skill and area, for every job since 21 November 2025 (Code on Wages, 2019)</td><td>Ships no figure. You enter your own monthly reference; an employee's base pay below it is flagged. Which components count is the notification's call. <em>Check current rules.</em></td></tr>
+        <tr><td>TDS on payments to contractors: <a href="https://www.aubsp.com/income-tax-act-2025-section-393">Income-tax Act, 2025, s.393(1), Table Sl. No. 6(i)</a>, payment codes 1023 and 1024, for pay from April 2026; s.194C of the 1961 Act before that; incl. the carve-out for small goods-carriage operators</td><td>Asks who pays. A company or firm always deducts; an <a href="https://taxgst.in/tds-on-contractors-section-194c-rate-threshold/">individual or HUF</a> only if last year's turnover was above ₹1 crore (business) or ₹50 lakh (profession). For drivers marked as contractors only: 1% individual/HUF, 2% others, 20% without PAN; limits ₹30,000 a payment and ₹1,00,000 a financial year; once the yearly limit is crossed, TDS on that payment and the year's earlier untaxed ones. All editable. <em>Check current rules.</em></td></tr>
       </tbody>
     </table>
 
@@ -109,7 +109,7 @@ go run . -addr 127.0.0.1:8080 -data ./driver-bata-advance-ledger-data.json
 
     <h2>Scope and accuracy</h2>
     <div class="note">
-      <p>This is a pay-working aid, not a payroll or tax service. It does not compute salary TDS for employees, provident fund, ESI, professional tax, bonus or gratuity; it files no return and issues no TDS certificate. Base pay is not dated — a change applies to every month. Every rate, limit and cap above is a starting point you can change, and the arithmetic follows your figure. Confirm current rates with your tax adviser and your state's labour department before relying on them.</p>
+      <p>This is a pay-working aid, not a payroll or tax service. It does not compute salary TDS for employees, provident fund, ESI, professional tax, bonus or gratuity; it files no return and issues no TDS certificate. Base pay is not dated — a change applies to every month. Ledgers saved before 22 December 2026 open unchanged: payslips up to November 2026 keep the old working, and a note lists any that took more than the cap from an employee. Every rate, limit and cap above is a starting point you can change, and the arithmetic follows your figure. Confirm current rates with your tax adviser and your state's labour department before relying on them.</p>
     </div>
 
   </div>

@@ -11,6 +11,10 @@
 .flash[data-level="bad"] { border-left: 3px solid var(--bad); color: var(--bad); }
 .flash[data-level="ok"] { border-left: 3px solid var(--ok); color: var(--ok); }
 
+.lawnote { border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px;
+  background: var(--surface-2); padding: 12px 14px; margin: 0 0 18px; font-size: .88rem; }
+.lawnote p { margin: 0 0 8px; max-width: 76ch; }
+
 .empty { font-size: .9rem; color: var(--ink-3); }
 
 /* the driver / month line above the tabs */
@@ -73,7 +77,7 @@ fieldset.contract:disabled { opacity: .5; }
 }
 
 @media print {
-  .tabs, .flash, .siteline, .btnrow, .hero, .topbar, .foot, textarea, #panel-payslip h3.sub + p.hint { display: none; }
+  .tabs, .flash, .lawnote, .siteline, .btnrow, .hero, .topbar, .foot, textarea, #panel-payslip h3.sub + p.hint { display: none; }
   .panel { border: none; padding: 0; margin: 0; }
 }
 
