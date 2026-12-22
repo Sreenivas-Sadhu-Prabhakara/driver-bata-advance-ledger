@@ -152,7 +152,7 @@ func WriteMonthCSV(w io.Writer, s MonthSummary) error {
 	out := csv.NewWriter(w)
 	header := []string{"month", "driver", "vehicle", "engagement", "base", "trips", "trip_days", "bata",
 		"halt_nights", "halt", "other_additions", "gross", "other_deductions", "tds", "advance_opening",
-		"advance_given", "advance_repaid", "advance_recovered", "advance_closing", "net_pay", "warnings"}
+		"advance_given", "advance_repaid", "advance_recovered", "advance_closing", "net_pay", "warnings", "deductions_carried_forward"}
 	if err := out.Write(header); err != nil {
 		return err
 	}
@@ -165,7 +165,8 @@ func WriteMonthCSV(w io.Writer, s MonthSummary) error {
 			p.Base.Plain(), fmt.Sprint(len(p.Trips)), fmt.Sprint(p.TripDays), p.Bata.Plain(),
 			fmt.Sprint(p.HaltNights), p.Halt.Plain(), adds.Plain(), p.Gross.Plain(), p.OtherDeductions.Plain(),
 			p.TDS.Amount.Plain(), p.Advance.Opening.Plain(), p.Advance.Given.Plain(), p.Advance.Repaid.Plain(),
-			p.Advance.Recovered.Plain(), p.Advance.Closing.Plain(), p.Net.Plain(), safeCell(strings.Join(p.Warnings, " | "))}
+			p.Advance.Recovered.Plain(), p.Advance.Closing.Plain(), p.Net.Plain(), safeCell(strings.Join(p.Warnings, " | ")),
+			p.Advance.Shortfall.Plain()}
 		if err := out.Write(row); err != nil {
 			return err
 		}
@@ -173,7 +174,7 @@ func WriteMonthCSV(w io.Writer, s MonthSummary) error {
 	t := s.Totals
 	if err := out.Write([]string{s.Month, "TOTAL", "", "", t.Base.Plain(), "", "", t.Bata.Plain(), "", t.Halt.Plain(), "",
 		t.Gross.Plain(), t.OtherDeductions.Plain(), t.TDS.Plain(), "", "", "", t.Recovered.Plain(),
-		t.AdvanceOut.Plain(), t.Net.Plain(), ""}); err != nil {
+		t.AdvanceOut.Plain(), t.Net.Plain(), "", t.Shortfall.Plain()}); err != nil {
 		return err
 	}
 	out.Flush()

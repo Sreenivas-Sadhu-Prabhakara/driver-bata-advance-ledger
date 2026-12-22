@@ -68,6 +68,23 @@ func TestTDSSinglePaymentLimitAndRates(t *testing.T) {
 	}
 }
 
+// One payment above the single limit is taxed alone. The small payments around
+// it are taxed only once the year's total is above the yearly limit.
+func TestSingleLimitTaxesOnlyThatPayment(t *testing.T) {
+	b := New()
+	d := contractor(t, b, Driver{Name: "A", PANOnFile: true}, map[string]int{
+		"2026-04": 10, "2026-05": 35, "2026-06": 10, "2026-07": 30, "2026-08": 15, "2026-09": 5})
+	want := map[string]Paise{"2026-04": 0, "2026-05": rs(350), "2026-06": 0, "2026-07": 0,
+		"2026-08": 0,       // exactly 1,00,000
+		"2026-09": rs(700), // 1,05,000 less the 35,000 already taxed
+	}
+	for month, tds := range want {
+		if p := mustSlip(t, b, d.ID, month); p.TDS.Amount != tds {
+			t.Errorf("%s: TDS %s, want %s (%s)", month, p.TDS.Amount, tds, p.TDS.Reason)
+		}
+	}
+}
+
 func TestTDSLimitsAreTheOwnersToEdit(t *testing.T) {
 	b := New()
 	b.Settings.TDS.SingleLimit = rs(50000)

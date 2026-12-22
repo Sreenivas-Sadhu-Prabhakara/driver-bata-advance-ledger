@@ -168,8 +168,12 @@ func DefaultSettings() Settings {
 // entries. It is serialised whole into the data file.
 type Book struct {
 	Settings Settings `json:"settings"`
-	Drivers  []Driver `json:"drivers"`
-	Entries  []Entry  `json:"entries"`
+	// SingleLimitAloneFrom is the first month (YYYY-MM) in which a payment above
+	// the single-payment TDS limit is taxed on its own; empty means every month.
+	// See OldBookSingleLimitAloneFrom.
+	SingleLimitAloneFrom string   `json:"singleLimitAloneFrom"`
+	Drivers              []Driver `json:"drivers"`
+	Entries              []Entry  `json:"entries"`
 }
 
 // New is an empty book with the default settings.

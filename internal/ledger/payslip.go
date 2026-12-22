@@ -49,7 +49,7 @@ type TDS struct {
 	FY          string `json:"fy"`          // "FY 2026-27"
 	PaidBefore  Paise  `json:"paidBefore"`  // contract payments earlier in this FY
 	Payment     Paise  `json:"payment"`     // this month's gross
-	Triggered   bool   `json:"triggered"`   // a limit was crossed this month or earlier
+	Triggered   bool   `json:"triggered"`   // TDS was worked on this month's payment
 	Base        Paise  `json:"base"`        // amount TDS was worked on this month
 	RateBP      int    `json:"rateBp"`      // basis points
 	Amount      Paise  `json:"amount"`      // TDS deducted this month
@@ -75,7 +75,8 @@ type Payslip struct {
 	Deductions      []Line          `json:"deductions"` // deductions and fuel shortages, before TDS and recovery
 	OtherDeductions Paise           `json:"otherDeductions"`
 	TDS             TDS             `json:"tds"`
-	Cap             Paise           `json:"cap"` // the most that may be deducted this month
+	Cap             Paise           `json:"cap"`     // the most that may be deducted this month
+	CapNote         string          `json:"capNote"` // what the cap covers, and under which rule
 	Advance         AdvanceMovement `json:"advance"`
 	Net             Paise           `json:"net"` // to hand over on payday
 	Warnings        []string        `json:"warnings"`
@@ -142,25 +143,19 @@ func (b *Book) Statement(driverID string, upTo Month) ([]Payslip, error) {
 	var balance Paise
 	fy := -1
 	var paidThisFY, untaxedThisFY Paise
-	triggeredThisFY := false
 
 	for m := first; !upTo.Before(m); m = m.Next() {
 		if m.FinancialYear() != fy {
 			fy = m.FinancialYear()
-			paidThisFY, untaxedThisFY, triggeredThisFY = 0, 0, false
+			paidThisFY, untaxedThisFY = 0, 0
 		}
 		p := b.month(d, m, byMonth[m], balance)
 
 		// TDS on a contract payment.
-		p.TDS = b.tds(d, m, p.Gross, paidThisFY, untaxedThisFY, triggeredThisFY)
+		p.TDS = b.tds(d, m, p.Gross, paidThisFY, untaxedThisFY)
 		if d.Engagement == Contractor && !d.SmallTransporter { // counted even while the payer need not deduct
 			paidThisFY += p.Gross
-			if p.TDS.Triggered {
-				triggeredThisFY = true
-				untaxedThisFY = 0
-			} else {
-				untaxedThisFY += p.Gross
-			}
+			untaxedThisFY += p.Gross - p.TDS.Base
 		}
 		b.settle(&p, d)
 		if d.Engagement == Contractor && !d.SmallTransporter && p.Gross > 0 {
@@ -235,11 +230,12 @@ func labelOr(note, fallback string) string {
 	return note
 }
 
-// tds works out the contract-payment TDS for one month. Once a financial
-// year's payments cross either limit, TDS is due on this payment and on every
-// earlier payment that year on which none was deducted, and on every payment
-// after it for the rest of the year.
-func (b *Book) tds(d Driver, m Month, gross, paidBefore, untaxed Paise, triggered bool) TDS {
+// tds works out the contract-payment TDS for one month. A payment above the
+// single limit is taxed on its own: earlier and later payments within the limit
+// stay free of it. Once the financial year's total is above the yearly limit,
+// TDS is due on this payment, on every earlier payment that year on which none
+// was deducted, and on every payment after it for the rest of the year.
+func (b *Book) tds(d Driver, m Month, gross, paidBefore, untaxed Paise) TDS {
 	r := b.Settings.TDS
 	t := TDS{FY: FYLabel(m.FinancialYear()), PaidBefore: paidBefore, Payment: gross}
 	switch {
@@ -264,29 +260,29 @@ func (b *Book) tds(d Driver, m Month, gross, paidBefore, untaxed Paise, triggere
 	}
 	if gross <= 0 {
 		t.Reason = "Nothing paid this month."
-		t.Triggered = triggered
 		return t
 	}
 	switch {
-	case triggered:
-		t.Triggered = true
-		t.Base = gross + untaxed
-		t.CatchUpBase = untaxed
-		t.Reason = fmt.Sprintf("The %s limit was crossed earlier this year: TDS on every payment.", t.FY)
-	case gross > r.SingleLimit:
-		t.Triggered = true
-		t.Base = gross + untaxed
-		t.CatchUpBase = untaxed
-		t.Reason = fmt.Sprintf("This payment is above the single-payment limit of %s.", r.SingleLimit)
 	case paidBefore+gross > r.AnnualLimit:
-		t.Triggered = true
 		t.Base = gross + untaxed
 		t.CatchUpBase = untaxed
-		t.Reason = fmt.Sprintf("Payments this %s now total %s, above the yearly limit of %s.", t.FY, paidBefore+gross, r.AnnualLimit)
+		t.Reason = fmt.Sprintf("Payments this %s now total %s, above the yearly limit of %s: TDS on every payment of the year.", t.FY, paidBefore+gross, r.AnnualLimit)
+	case m.String() < b.SingleLimitAloneFrom && ((gross > r.SingleLimit && untaxed > 0) || (gross <= r.SingleLimit && paidBefore > untaxed)):
+		t.Base = gross + untaxed
+		t.CatchUpBase = untaxed
+		excess := t.Base
+		if gross > r.SingleLimit {
+			excess = untaxed
+		}
+		t.Reason = fmt.Sprintf("Kept as this payslip was issued: one payment above %s brought in the whole year. The law taxes only the payment above that limit, so TDS was taken on %s more than it asks.", r.SingleLimit, excess)
+	case gross > r.SingleLimit:
+		t.Base = gross
+		t.Reason = fmt.Sprintf("This payment is above the single-payment limit of %s: TDS on this payment only, while the year's total is not above %s.", r.SingleLimit, r.AnnualLimit)
 	default:
 		t.Reason = fmt.Sprintf("Below both limits so far this %s (%s of %s).", t.FY, paidBefore+gross, r.AnnualLimit)
 		return t
 	}
+	t.Triggered = true
 	t.Amount = basisPointsRoundedToRupee(t.Base, t.RateBP)
 	return t
 }
@@ -313,6 +309,7 @@ func (b *Book) settle(p *Payslip, d Driver) {
 		wanted = d.RecoveryPerMonth
 	}
 	p.Cap = percentOf(p.Gross, b.Settings.DeductionCapPct)
+	p.CapNote = b.Settings.capNote(d, p.Month)
 	due := p.OtherDeductions + p.TDS.Amount
 	fixed := due
 	if b.Settings.capCoversAll(d, p.Month) {
@@ -385,6 +382,7 @@ type Totals struct {
 	OtherDeductions Paise `json:"otherDeductions"`
 	TDS             Paise `json:"tds"`
 	Recovered       Paise `json:"recovered"`
+	Shortfall       Paise `json:"shortfall"` // deductions not taken, carried forward
 	Net             Paise `json:"net"`
 	AdvanceOut      Paise `json:"advanceOut"` // total advance balance carried forward
 }
@@ -414,6 +412,7 @@ func (b *Book) Month(m Month) MonthSummary {
 		t.OtherDeductions += p.OtherDeductions
 		t.TDS += p.TDS.Amount
 		t.Recovered += p.Advance.Recovered
+		t.Shortfall += p.Advance.Shortfall
 		t.Net += p.Net
 		t.AdvanceOut += p.Advance.Closing
 	}

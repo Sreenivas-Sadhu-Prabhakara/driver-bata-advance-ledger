@@ -160,6 +160,23 @@
   byId("g-driver").addEventListener("change", render);
   byId("g-month").addEventListener("change", render);
 
+  // Answers can come back out of order when the driver or month changes fast:
+  // draw only the one asked for last.
+  var asked = 0;
+  function latest(path, draw, failed) {
+    var mine = ++asked;
+    api("GET", path).then(function (r) { if (mine === asked) draw(r); })
+      .catch(function (err) { if (mine === asked) failed(err); });
+  }
+
+  // On a phone each row is stacked, so every cell carries its column's name.
+  function labelCells(id) {
+    var heads = byId(id).tHead.rows[0].cells;
+    Array.prototype.forEach.call(byId(id).tBodies[0].rows, function (tr) {
+      Array.prototype.forEach.call(tr.cells, function (c, i) { if (i && heads[i].textContent) c.setAttribute("data-label", heads[i].textContent); });
+    });
+  }
+
   /* ---------- payday sheet ---------- */
 
   function count(label, value, cls) {
@@ -173,7 +190,7 @@
     var m = month();
     byId("payday-csv").href = "api/month.csv" + q({ month: m });
     byId("payday-csv").setAttribute("download", "driver-pay-" + m + ".csv");
-    api("GET", "api/month" + q({ month: m })).then(function (sum) {
+    latest("api/month" + q({ month: m }), function (sum) {
       byId("payday-month").textContent = sum.monthLabel;
       var counts = byId("payday-counts");
       clear(counts);
@@ -195,7 +212,9 @@
         tr.appendChild(money(p.bata));
         tr.appendChild(money(p.halt));
         tr.appendChild(money(p.gross));
-        tr.appendChild(money(p.otherDeductions));
+        var ded = money(p.otherDeductions);
+        if (p.advance.shortfall) ded.appendChild(el("span", "sub2", M.rupees(p.advance.shortfall) + " not taken, carried forward"));
+        tr.appendChild(ded);
         tr.appendChild(money(p.tds.amount));
         tr.appendChild(money(p.advance.recovered));
         var net = money(p.net);
@@ -217,7 +236,9 @@
         tot.appendChild(money(t.bata));
         tot.appendChild(money(t.halt));
         tot.appendChild(money(t.gross));
-        tot.appendChild(money(t.otherDeductions));
+        var totDed = money(t.otherDeductions);
+        if (t.shortfall) totDed.appendChild(el("span", "sub2", M.rupees(t.shortfall) + " carried forward"));
+        tot.appendChild(totDed);
         tot.appendChild(money(t.tds));
         tot.appendChild(money(t.recovered));
         tot.appendChild(money(t.net));
@@ -225,8 +246,9 @@
         tot.appendChild(td(""));
         body.appendChild(tot);
       }
+      labelCells("payday-table");
       byId("payday-empty").hidden = sum.payslips.length > 0;
-    }).catch(fail);
+    }, fail);
   }
 
   /* ---------- payslip ---------- */
@@ -252,11 +274,11 @@
 
   function renderPayslip() {
     var out = byId("slip-body");
-    clear(out);
-    byId("slip-text").value = "";
-    byId("slip-wa").href = "#";
+    function empty() { clear(out); byId("slip-text").value = ""; byId("slip-wa").href = "#"; }
+    empty();
     if (!driverId()) { out.appendChild(el("p", "empty", "Add a driver first.")); return; }
-    api("GET", "api/payslip" + q({ driver: driverId(), month: month() })).then(function (r) {
+    latest("api/payslip" + q({ driver: driverId(), month: month() }), function (r) {
+      empty();
       var p = r.payslip;
       var head = el("div", "result-primary");
       head.appendChild(el("div", "k", "Net pay · " + p.driver.name + " · " + p.monthLabel));
@@ -283,7 +305,7 @@
       if (p.advance.shortfall) ded.push(["Not taken this month, carried forward", -p.advance.shortfall]);
       if (p.advance.refunded) ded.push(["Excess repayment returned (added)", -p.advance.refunded]);
       right.appendChild(table(ded, ["Net pay", p.net]));
-      right.appendChild(el("p", "note", "Deduction cap this month: " + M.rupees(p.cap) + "."));
+      right.appendChild(el("p", "note", "Deduction cap this month: " + M.rupees(p.cap) + ". " + p.capNote));
       cols.appendChild(left);
       cols.appendChild(right);
       out.appendChild(cols);
@@ -302,7 +324,8 @@
 
       byId("slip-text").value = r.text;
       byId("slip-wa").href = r.whatsapp;
-    }).catch(function (err) {
+    }, function (err) {
+      empty();
       out.appendChild(el("p", "empty", err.message));
     });
   }
@@ -393,6 +416,7 @@
       tr.appendChild(acts);
       body.appendChild(tr);
     });
+    labelCells("entries-table");
     byId("entries-empty").hidden = rows.length > 0;
   }
 
@@ -454,7 +478,8 @@
     var empty = byId("statement-empty");
     empty.hidden = true;
     if (!driverId()) { empty.textContent = "Add a driver first."; empty.hidden = false; return; }
-    api("GET", "api/statement" + q({ driver: driverId(), month: month() })).then(function (rows) {
+    latest("api/statement" + q({ driver: driverId(), month: month() }), function (rows) {
+      clear(body);
       rows.forEach(function (r) {
         var tr = el("tr");
         tr.appendChild(td(r.monthLabel));
@@ -469,7 +494,8 @@
         tr.appendChild(money(r.net));
         body.appendChild(tr);
       });
-    }).catch(function (err) { empty.textContent = err.message; empty.hidden = false; });
+      labelCells("statement-table");
+    }, function (err) { empty.textContent = err.message; empty.hidden = false; });
   }
 
   /* ---------- drivers ---------- */
@@ -503,6 +529,7 @@
       tr.appendChild(acts);
       body.appendChild(tr);
     });
+    labelCells("drivers-table");
     byId("drivers-empty").hidden = state.drivers.length > 0;
     syncDriverForm();
   }
@@ -603,13 +630,20 @@
     var y = parseInt(state.month.slice(0, 4), 10);
     return (state.month.slice(5) >= "04" ? y : y - 1) + "-04";
   }
-  byId("s-payer").addEventListener("change", function () { byId("s-payerfrom").value = defaultPayerMonth(); });
+  byId("s-payer").addEventListener("change", function () {
+    var last = state.settings.payers[state.settings.payers.length - 1];
+    byId("s-payerfrom").value = !this.value && last ? last.from : defaultPayerMonth();
+  });
 
   function payersFromForm() {
     var kind = byId("s-payer").value, from = byId("s-payerfrom").value;
-    if (!kind) return state.settings.payers;
+    if (!kind && !state.settings.payers.length) return [];
     if (!from) throw new Error("Say from which month's pay the answer about who pays holds");
-    return state.settings.payers.filter(function (p) { return p.from !== from; }).concat([{ from: from, kind: kind }]);
+    var others = state.settings.payers.filter(function (p) { return p.from !== from; });
+    if (kind) return others.concat([{ from: from, kind: kind }]);
+    // "Not answered" takes back the answer given for that month.
+    if (others.length === state.settings.payers.length) throw new Error("There is no answer from " + from + " to take back. Set the month to the one the answer starts from.");
+    return others;
   }
 
   function saveSettings(s) {

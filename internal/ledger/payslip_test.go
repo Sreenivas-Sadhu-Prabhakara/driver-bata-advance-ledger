@@ -274,3 +274,28 @@ func TestMonthCSV(t *testing.T) {
 		t.Fatalf("csv rows %v", rows)
 	}
 }
+
+// Gross less deductions is not net once the cap holds some back, so the sheet
+// must show what was carried forward, and the slip which rule the cap is.
+func TestSheetShowsDeductionsCarriedForward(t *testing.T) {
+	b := New()
+	d := mustDriver(t, b, Driver{Name: "A", BasePerMonth: rs(12000), StartMonth: "2026-12"})
+	mustEntry(t, b, Entry{DriverID: d.ID, Date: "2026-12-09", Kind: Deduction, Amount: rs(8000)})
+	m, _ := ParseMonth("2026-12")
+	sheet := b.Month(m)
+	if x := sheet.Totals; x.Shortfall != rs(2000) || x.Gross-x.OtherDeductions-x.TDS-x.Recovered+x.Shortfall != x.Net {
+		t.Fatalf("totals do not add up: %+v", x)
+	}
+	var out strings.Builder
+	if err := WriteMonthCSV(&out, sheet); err != nil {
+		t.Fatal(err)
+	}
+	for i, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		if want := []string{"deductions_carried_forward", "2000", "2000"}[i]; !strings.HasSuffix(strings.TrimSuffix(line, ".00"), ","+want) {
+			t.Errorf("line %d ends %q, want %s", i, line, want)
+		}
+	}
+	if note := sheet.Payslips[0].CapNote; !strings.Contains(note, "Code on Wages 2019, s.18") {
+		t.Errorf("cap note: %q", note)
+	}
+}

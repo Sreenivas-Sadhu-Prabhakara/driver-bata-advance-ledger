@@ -14,6 +14,7 @@
 .lawnote { border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 8px;
   background: var(--surface-2); padding: 12px 14px; margin: 0 0 18px; font-size: .88rem; }
 .lawnote p { margin: 0 0 8px; max-width: 76ch; }
+.lawnote .btnrow + p { margin-top: 16px; }
 
 .empty { font-size: .9rem; color: var(--ink-3); }
 
@@ -45,6 +46,7 @@ textarea { font-family: var(--mono); font-size: .82rem; line-height: 1.5; resize
 .counts .c.amber .n { color: var(--warn); }
 
 /* tables */
+.breakdown td.num { white-space: nowrap; } /* keep a minus sign with its amount */
 .tablewrap { overflow-x: auto; }
 table.board { min-width: 760px; }
 table.board td.mono { font-family: var(--mono); font-size: .8rem; white-space: nowrap; }
@@ -74,6 +76,21 @@ fieldset.contract:disabled { opacity: .5; }
 @media (max-width: 620px) {
   .row2, .row3, .siteline, .slipcols { grid-template-columns: 1fr; }
   .counts .c { flex-basis: calc(50% - 5px); }
+}
+
+/* a phone: one block per row, so no figure is cut or left off the edge */
+@media screen and (max-width: 620px) {
+  table.board { min-width: 0; }
+  table.board, table.board tbody, table.board tr, table.board td { display: block; }
+  table.board thead { display: none; }
+  table.board tr { border-bottom: 1px solid var(--line-2); padding: 10px 0; }
+  table.board tr > td { border: 0; padding: 3px 0; white-space: normal; text-align: left; }
+  table.board tr > td:first-child { font-weight: 700; }
+  table.board td.num { text-align: right; }
+  table.board td.num[data-label]::before { content: attr(data-label); float: left; font-family: var(--sans); font-weight: 400; color: var(--ink-3); }
+  table.board tr > td:empty { display: none; }
+  table.board td.acts { text-align: left; }
+  table.board button { margin: 4px 6px 0 0; padding: 8px 12px; }
 }
 
 @media print {

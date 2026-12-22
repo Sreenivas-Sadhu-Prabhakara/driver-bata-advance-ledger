@@ -27,6 +27,14 @@ const (
 	// the cap. Payslips before it were handed out with only the advance recovery
 	// capped, and stay as they were. A new ledger applies the cap to every month.
 	OldBookFullCapFrom = "2026-12"
+
+	// OldBookSingleLimitAloneFrom is the same for the single-payment TDS limit.
+	// The earlier version let one payment above it bring in the whole year's
+	// payments, before and after. Only a sum above the limit is taxed until the
+	// yearly limit is crossed: s.194C(5), now s.393(1).
+	// https://taxguru.in/income-tax/section-194c-tds-payment-contractor.html
+	// https://www.aubsp.com/income-tax-act-2025-section-393
+	OldBookSingleLimitAloneFrom = "2026-12"
 )
 
 // tdsRule names the provision, for the note on the payslip screen.
@@ -124,6 +132,19 @@ func (s Settings) payerWarning(m Month, tds Paise) string {
 // Wages does not reach them.
 func (s Settings) capCoversAll(d Driver, month string) bool {
 	return d.Engagement == Employee && month >= s.FullCapFrom
+}
+
+// capNote says what the cap covers in a month, and under which rule.
+func (s Settings) capNote(d Driver, month string) string {
+	switch {
+	case d.Engagement != Employee:
+		return "It limits only the advance recovery: contract payments are not wages."
+	case !s.capCoversAll(d, month):
+		return "It limited only the advance recovery when this payslip was issued."
+	case month < FullCapMonth:
+		return "It covers all deductions together: Payment of Wages Act 1936, s.7(3)."
+	}
+	return "It covers all deductions together: Code on Wages 2019, s.18."
 }
 
 // OverCap is a past payslip that took more than the cap from an employee.

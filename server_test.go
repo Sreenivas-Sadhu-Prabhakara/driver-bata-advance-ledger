@@ -169,8 +169,13 @@ const oldFile = `{"settings":{"fleet":"F","deductionCapPct":50,"minWageMonthly":
 "tds":{"individualBp":100,"otherBp":200,"noPanBp":2000,"singleLimit":3000000,"annualLimit":10000000}},
 "drivers":[
 {"id":"e1","name":"Employee","phone":"","vehicle":"","engagement":"employee","payeeKind":"individual","panOnFile":false,"smallTransporter":false,"basePerMonth":1000000,"bataPerDay":0,"haltPerNight":0,"recoveryPerMonth":0,"startMonth":"2026-11"},
-{"id":"c1","name":"Contractor","phone":"","vehicle":"","engagement":"contractor","payeeKind":"individual","panOnFile":true,"smallTransporter":false,"basePerMonth":4000000,"bataPerDay":0,"haltPerNight":0,"recoveryPerMonth":0,"startMonth":"2026-11"}],
+{"id":"c1","name":"Contractor","phone":"","vehicle":"","engagement":"contractor","payeeKind":"individual","panOnFile":true,"smallTransporter":false,"basePerMonth":4000000,"bataPerDay":0,"haltPerNight":0,"recoveryPerMonth":0,"startMonth":"2026-11"},
+{"id":"c2","name":"Small jobs","phone":"","vehicle":"","engagement":"contractor","payeeKind":"individual","panOnFile":true,"smallTransporter":false,"basePerMonth":0,"bataPerDay":0,"haltPerNight":0,"recoveryPerMonth":0,"startMonth":"2026-09"}],
 "entries":[
+{"id":"t1","driverId":"c2","date":"2026-09-09","kind":"trip","days":1,"bataFixed":1000000},
+{"id":"t2","driverId":"c2","date":"2026-10-09","kind":"trip","days":1,"bataFixed":3500000},
+{"id":"t3","driverId":"c2","date":"2026-11-09","kind":"trip","days":1,"bataFixed":1000000},
+{"id":"t4","driverId":"c2","date":"2026-12-09","kind":"trip","days":1,"bataFixed":1000000},
 {"id":"n1","driverId":"e1","date":"2026-11-09","kind":"deduction","note":"Damage","amount":800000},
 {"id":"n2","driverId":"e1","date":"2026-12-09","kind":"deduction","note":"Damage","amount":800000}]}`
 
@@ -191,6 +196,15 @@ func TestOldDataFileKeepsItsPastPayslips(t *testing.T) {
 	// November went out with the whole 8,000 taken; December keeps half.
 	if nov, dec := slip("e1", "2026-11"), slip("e1", "2026-12"); nov.Net != 200000 || dec.Net != 500000 || dec.Advance.Closing != 300000 {
 		t.Fatalf("november %s, december %s, closing %s", nov.Net, dec.Net, dec.Advance.Closing)
+	}
+	// One payment above the single limit used to bring in the whole year. The
+	// issued payslips keep that and say so; December taxes no small payment.
+	if m, a := slip("c2", "2026-11"), slip("c2", "2026-10"); a.TDS.Amount != 45000 || !strings.Contains(a.TDS.Reason, "₹10,000.00 more than it asks") ||
+		m.TDS.Amount != 10000 || !strings.Contains(m.TDS.Reason, "₹10,000.00 more than it asks") {
+		t.Fatalf("october %+v november %+v", a.TDS, m.TDS)
+	}
+	if dec := slip("c2", "2026-12"); dec.TDS.Amount != 0 {
+		t.Fatalf("december still taxes a payment within both limits: %+v", dec.TDS)
 	}
 	// TDS goes on as before until the owner says who pays, and the slip says so.
 	if c := slip("c1", "2026-12"); c.TDS.Amount != 40000 || len(c.Warnings) != 1 {
@@ -219,7 +233,7 @@ func TestOldDataFileKeepsItsPastPayslips(t *testing.T) {
 		t.Fatal(err)
 	}
 	again.Read(func(b *ledger.Book) {
-		if b.Settings.FullCapFrom != ledger.FullCapMonth || len(b.Settings.Payers) != 1 {
+		if b.Settings.FullCapFrom != ledger.FullCapMonth || len(b.Settings.Payers) != 1 || b.SingleLimitAloneFrom != ledger.OldBookSingleLimitAloneFrom {
 			t.Fatalf("reloaded settings %+v", b.Settings)
 		}
 	})
